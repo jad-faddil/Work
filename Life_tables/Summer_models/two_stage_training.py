@@ -141,9 +141,9 @@ for dep, d in data.groupby("Departement"):
     weekly_results.append(weekly)
 
 age_results = pd.concat(age_results, ignore_index=True)
-age_results.to_parquet("Life_tables/Life_tables_data/dep_glm_age_predictions2.parquet", index=False)
+age_results.to_parquet("Life_tables/Summer_predictions/dep_glm_age_predictions2.parquet", index=False)
 
 weekly_results = pd.concat(weekly_results, ignore_index=True)
-weekly_results.to_parquet("Life_tables/Life_tables_data/dep_glm_predictions2.parquet", index=False)
+weekly_results.to_parquet("Life_tables/Summer_predictions/dep_glm_predictions2.parquet", index=False)
 
 print("Saved files")

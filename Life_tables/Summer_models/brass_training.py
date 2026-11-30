@@ -3,7 +3,7 @@ import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
-base = "Life_tables/Life_tables_data/"
+base = "Life_tables/Summer_predictions/"
 training_years = range(2019, 2025)
 test_years = range(2025, 2027)
 training_ages = range(20,87)
@@ -13,13 +13,13 @@ training_weeks = range(22, 37)
 weather_cols = ["TX", "TN", "UX", "UN"]
 diff_cols = [f"{c}_diff" for c in weather_cols]
 year_center = np.mean(list(training_years))
-eps = 0
+eps = 1e-6
 
 # 1. Load and clean raw data
-pop_nat = pd.read_parquet(base + "weekly_population_all.parquet")
-pop_dep = pd.read_parquet(base + "weekly_population_departements.parquet")
-deaths = pd.read_parquet(base + "deaths_weekly.parquet")
-weather = pd.read_parquet(base + "weekly_weather.parquet")
+pop_nat = pd.read_parquet("Life_tables/Life_tables_data/weekly_population_all.parquet")
+pop_dep = pd.read_parquet("Life_tables/Life_tables_data/weekly_population_departements.parquet")
+deaths = pd.read_parquet("Life_tables/Life_tables_data/deaths_weekly.parquet")
+weather = pd.read_parquet("Life_tables/Life_tables_data/weekly_weather.parquet")
 
 for df in (pop_dep, deaths, weather):
     df["Departement"] = df["Departement"].astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(2)
