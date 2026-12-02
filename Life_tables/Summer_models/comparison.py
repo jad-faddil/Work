@@ -5,7 +5,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error
 import warnings
 warnings.filterwarnings('ignore')
 
-base = "Life_tables/Life_tables_data/"
+base = "Life_tables/Summer_predictions/"
 
 # 1. Load predictions
 nat_pred = pd.read_parquet(base + "national_mortality_predictions.parquet")

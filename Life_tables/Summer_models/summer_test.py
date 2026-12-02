@@ -66,7 +66,7 @@ weather["TN_excess_lag1"] = weather.groupby("Departement")["TN_excess"].shift(1)
 data = population.merge(deaths, on=["Year", "Week", "Age", "Departement"], how="left")
 data = data.merge(weather, on=["Departement", "Year", "Week"], how="left")
 data["geo_insee"] = data["Departement"].map(DEP_TO_REG)
-data = data.merge(ira[["geo_insee", "Year", "Week", "IRA_excess_lag1"]], on=["geo_insee", "Year", "Week"], how="left", validate="many_to_one")
+data = data.merge(ira[["geo_insee", "Year", "Week", "inc100", "IRA_excess_lag1"]], on=["geo_insee", "Year", "Week"], how="left", validate="many_to_one")
 
 data["Deaths"] = data["Deaths"].fillna(0)
 data["Population"] = data["Total"].round().astype(int)
@@ -76,11 +76,12 @@ age_bins = [*range(min(training_ages), 45, 5), *range(45, max(training_ages), 3)
 age_labels = [f"{a}-{b - 1}" for a, b in zip(age_bins[:-1], age_bins[1:])]
 
 data["Age_group"] = pd.cut(data["Age"], bins=age_bins, labels=age_labels, right=False,)
-passthrough_cols = ["geo_insee", "IRA_excess_lag1", "TX_excess", "TN_excess", "TX_excess_lag1", "TN_excess_lag1", *weather_cols, *(c for c in diff_cols if c in data.columns)]
+passthrough_cols = ["geo_insee", "inc100", "IRA_excess_lag1", "TX_excess", "TN_excess", "TX_excess_lag1", "TN_excess_lag1", *weather_cols, *(c for c in diff_cols if c in data.columns)]
 data = (data.groupby(["Departement", "Year", "Week", "Age_group"], as_index=False, observed=True).agg(
     Deaths=("Deaths", "sum"), Population=("Population", "sum"), **{col: (col, "first") for col in passthrough_cols}))
 
 data["IRA_excess_lag1"] = np.where(data["Year"] < 2020, 0.0, data["IRA_excess_lag1"])
+data["inc100"] = np.where(data["Year"] < 2020, 0.0, data["inc100"])
 
 formula = f"Deaths ~ 0 + C(Age_group) + C(Week) + I(Year - {year_center:g}) + TX_diff:Age_group + TX_excess + TN_excess + TX_excess_lag1 + TN_excess_lag1 + IRA_excess_lag1 + " + " + ".join(diff_cols)
 
@@ -93,11 +94,10 @@ for dep, d in data.groupby("Departement"):
     # Standardize each weather variable against the same week in 2019–2024
     weather_ref = train[["Year", "Week", *weather_cols]].drop_duplicates(["Year", "Week"])
     means = weather_ref.groupby("Week")[weather_cols].mean()
-    stds = weather_ref.groupby("Week")[weather_cols].std().replace(0, np.nan)
 
     for c in weather_cols:
-        train[f"{c}_diff"] = (train[c] - train["Week"].map(means[c])) / train["Week"].map(stds[c])
-        test[f"{c}_diff"] = (test[c] - test["Week"].map(means[c])) / test["Week"].map(stds[c])
+        train[f"{c}_diff"] = (train[c] - train["Week"].map(means[c]))
+        test[f"{c}_diff"] = (test[c] - test["Week"].map(means[c]))
 
     model = smf.glm(formula, data=train, family=sm.families.Poisson(), offset=np.log(train["Population"])).fit()
 
@@ -107,10 +107,6 @@ for dep, d in data.groupby("Departement"):
     test["Expected_weather"] = model.predict(test, offset=np.log(test["Population"]))
     age_results.append(test[["Departement", "Year", "Week", "Age_group", "Population", "Deaths", "Expected_normal", "Expected_weather"]].copy())
 
-    trend_coef = model.params[f"I(Year - {year_center:g})"]
-    coefficients.append({"Departement": dep, "Term": "Annual_trend", "Coefficient": trend_coef, "Multiplier": np.exp(trend_coef)})
-    coefficients.extend({"Departement": dep, "Term": c, "Coefficient": model.params[c], "Multiplier": np.exp(model.params[c])} for c in diff_cols)
-
     for year, t in test.groupby("Year"):
         obs, normal, actual = t["Deaths"].sum(), t["Expected_normal"].sum(), t["Expected_weather"].sum()
         summary.append({
@@ -118,8 +114,7 @@ for dep, d in data.groupby("Departement"):
             "Normal_weather": normal, "Observed_weather": actual,
             "Bias_normal_pct": 100 * (obs / normal - 1),
             "Bias_weather_pct": 100 * (obs / actual - 1),
-            "Weather_multiplier": actual / normal,
-            "Annual_trend_multiplier": np.exp(trend_coef)
+            "Weather_multiplier": actual / normal
         })
 
     weekly = test.groupby(["Year", "Week"], as_index=False).agg(Observed=("Deaths", "sum"), Expected_deps_normal=("Expected_normal", "sum"), Expected_deps=("Expected_weather", "sum"))
