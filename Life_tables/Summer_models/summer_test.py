@@ -5,7 +5,7 @@ import statsmodels.formula.api as smf
 
 training_years = range(2020, 2025)
 training_weeks = range(22, 37)
-training_ages = range(20, 67)
+training_ages = range(20, 66)
 test_years = range(2025, 2027)
 weather_cols = ["TX", "TN"]
 diff_cols = [f"{c}_diff" for c in weather_cols]
@@ -72,7 +72,7 @@ data["Deaths"] = data["Deaths"].fillna(0)
 data["Population"] = data["Total"].round().astype(int)
 data = data[data["Population"] > 0].copy()
 
-age_bins = [*range(min(training_ages), 45, 5), *range(45, max(training_ages), 3)]
+age_bins = [*range(min(training_ages), 45, 5), *range(45, max(training_ages)+2, 3)]
 age_labels = [f"{a}-{b - 1}" for a, b in zip(age_bins[:-1], age_bins[1:])]
 
 data["Age_group"] = pd.cut(data["Age"], bins=age_bins, labels=age_labels, right=False,)
