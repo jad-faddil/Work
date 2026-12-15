@@ -125,7 +125,7 @@ plt.tick_params(axis="x", rotation=45)
 plt.xticks()
 plt.legend()
 plt.grid(alpha=0.3)
-plt.savefig("Life_tables/Life_tables_figures/Winter_figures/Winter_predictions_mix.png")
+plt.savefig("Life_tables/Life_tables_figures/Winter_figures/Winter_predictions.png")
 plt.show()
 
 # Plot B: Bias % Distribution across 95 Departments
@@ -138,10 +138,10 @@ plt.xlabel("Bias (%) = 100 * (Predicted - Observed) / Observed")
 plt.ylabel("Number of Departments")
 plt.legend()
 plt.grid(alpha=0.3)
-plt.savefig("Life_tables/Life_tables_figures/Winter_figures/Winter_bias_mix.png")
+plt.savefig("Life_tables/Life_tables_figures/Winter_figures/Winter_bias.png")
 plt.show()
-
-excel_path = base + "winter_model_results_mix.xlsx"
+"""
+excel_path = base + "winter_model_results.xlsx"
 
 def style_worksheet(ws, df, int_cols=(), float_cols=(), pct_cols=()):
     header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
@@ -255,7 +255,7 @@ def save_table_image(df, title, filename, col_formats=None, figsize=(13, 4.5)):
     plt.savefig(base + filename, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
-save_table_image(nat_summary, "National Winter Mortality Evaluation (France, Ages 20–65)", "table_national_summary_mix.png",
+save_table_image(nat_summary, "National Winter Mortality Evaluation (France, Ages 20–65)", "table_national_summary.png",
     col_formats={
         "Season_year": "{:.0f}",
         "Observed": "{:,.0f}",
@@ -286,7 +286,7 @@ for yr, df_lt in mortality_table.groupby("Season_year"):
         "Norm_lx": "Norm l_x",
     })
 
-    save_table_image(lt_disp, f"Winter Mortality Table — Season {yr_int} (13-Week Window, Ages 20–65)", f"table_life_table_{yr_int}_mix.png",
+    save_table_image(lt_disp, f"Winter Mortality Table — Season {yr_int} (13-Week Window, Ages 20–65)", f"table_life_table_{yr_int}.png",
         col_formats={
             "Population": "{:,.0f}",
             "Obs Deaths": "{:,.0f}",
@@ -301,4 +301,4 @@ for yr, df_lt in mortality_table.groupby("Season_year"):
         figsize=(14, 5.4),
     )
 
-print("Saved PNG table images.")
+print("Saved PNG table images.")"""

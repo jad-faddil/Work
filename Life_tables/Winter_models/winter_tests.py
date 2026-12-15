@@ -3,9 +3,9 @@ import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
-training_years = range(1995, 2025)
+training_years = range(2017, 2025)
 training_weeks = [*range(49, 53), *range(1, 10)]
-training_ages = range(20, 66)
+training_ages = range(20, 100)
 test_years = range(2025, 2027)
 weather_cols = ["TX", "TN", "UX", "UN"]
 diff_cols = [f"{c}_diff" for c in weather_cols]
@@ -37,7 +37,7 @@ DEP_TO_REG = {dep: reg for reg, deps in REG_TO_DEPS.items() for dep in deps}
 population = pd.read_parquet("Life_tables/Life_tables_data/weekly_population_departements.parquet")
 deaths = pd.read_parquet("Life_tables/Life_tables_data/deaths_weekly.parquet")
 weather = pd.read_parquet("Life_tables/Life_tables_data/weekly_weather.parquet")
-ira = pd.read_csv("Life_tables/Life_tables_data/infections3.csv")
+ira = pd.read_csv("Life_tables/Life_tables_data/infections2.csv")
 
 # 1. IRA: sort & compute lag1 BEFORE filtering, and assign Season_year
 ira["geo_insee"] = ira["geo_insee"].astype(str).str.replace(r"\.0$", "", regex=True).str.zfill(2)
@@ -87,12 +87,12 @@ data = data.merge(ira[["geo_insee", "Season_year", "Year", "Week", "inc100", "IR
 data["Deaths"] = data["Deaths"].fillna(0)
 data["Population"] = data["Total"].round().astype(int)
 data = data[data["Population"] > 0].copy()
-# data["IRA_excess_lag1"] = np.where(data["Season_year"] < 2017, 0.0, data["IRA_excess_lag1"])
-# data["inc100"] = np.where(data["Season_year"] < 2017, 0.0, data["inc100"])
+data["IRA_excess_lag1"] = np.where(data["Season_year"] < 2017, 0.0, data["IRA_excess_lag1"])
+data["inc100"] = np.where(data["Season_year"] < 2017, 0.0, data["inc100"])
 
-age_bins = [*range(min(training_ages), 45, 5), *range(45, max(training_ages)+2, 3)]
+age_bins = [*range(min(training_ages), 66, 5)] + [75, 85, 101]
 age_labels = [f"{a}-{b - 1}" for a, b in zip(age_bins[:-1], age_bins[1:])]
-
+print(age_labels)
 data["Age_group"] = pd.cut(data["Age"], bins=age_bins, labels=age_labels, right=False)
 passthrough_cols = ["geo_insee", "inc100", "IRA_excess_lag1", "TX_cold", "TN_cold", *weather_cols, *(c for c in (diff_cols + lags) if c in data.columns)]
 data = (data.groupby(["Departement", "Season_year", "Year", "Week", "Age_group"], as_index=False, observed=True).agg(

@@ -6,7 +6,7 @@ import statsmodels.formula.api as smf
 training_years_94 = range(1994, 2025)
 training_years_17 = range(2017, 2025)
 training_weeks = [*range(49, 53), *range(1, 10)]
-training_ages = range(20, 66)
+training_ages = range(20, 100)
 test_years = range(2025, 2027)
 weather_cols = ["TX", "TN", "UX", "UN"]
 diff_cols = [f"{c}_diff" for c in weather_cols]
@@ -92,7 +92,7 @@ data = data[data["Population"] > 0].copy()
 data["IRA_excess_lag1"] = np.where(data["Season_year"] < 2017, 0.0, data["IRA_excess_lag1"])
 data["inc100"] = np.where(data["Season_year"] < 2017, 0.0, data["inc100"])
 
-age_bins = range(min(training_ages), max(training_ages)+2, 3)
+age_bins = [*range(min(training_ages), 66, 5)] + [75, 85, 101]
 age_labels = [f"{a}-{b - 1}" for a, b in zip(age_bins[:-1], age_bins[1:])]
 
 data["Age_group"] = pd.cut(data["Age"], bins=age_bins, labels=age_labels, right=False)
@@ -138,7 +138,7 @@ for dep, d in data.groupby("Departement"):
     # Predictions from Model 2017 (weekly spike trajectory)
     pred_weather_17 = model_17.predict(test_17, offset=np.log(test_17["Population"]))
 
-    spike_thresh = train_17["inc100"].quantile(0.8)
+    spike_thresh = train_17["inc100"].quantile(0.75)
     is_spike = test["inc100"] > spike_thresh
 
     test["Expected_normal"] = pred_normal_94
