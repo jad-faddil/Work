@@ -5,7 +5,7 @@ import statsmodels.formula.api as smf
 
 training_years = range(2020, 2025)
 training_weeks = range(22, 37)
-training_ages = range(20, 66)
+training_ages = range(20, 100)
 test_years = range(2025, 2027)
 weather_cols = ["TX", "TN"]
 diff_cols = [f"{c}_diff" for c in weather_cols]
@@ -72,7 +72,7 @@ data["Deaths"] = data["Deaths"].fillna(0)
 data["Population"] = data["Total"].round().astype(int)
 data = data[data["Population"] > 0].copy()
 
-age_bins = [*range(min(training_ages), 45, 5), *range(45, max(training_ages)+2, 3)]
+age_bins = [*range(min(training_ages), 66, 5)] + [75, 85, 101]
 age_labels = [f"{a}-{b - 1}" for a, b in zip(age_bins[:-1], age_bins[1:])]
 
 data["Age_group"] = pd.cut(data["Age"], bins=age_bins, labels=age_labels, right=False,)
@@ -102,7 +102,8 @@ for dep, d in data.groupby("Departement"):
     model = smf.glm(formula, data=train, family=sm.families.Poisson(), offset=np.log(train["Population"])).fit()
 
     normal_test = test.copy()
-    normal_test[diff_cols] = 0
+    heat_zero_cols = [*diff_cols, "TX_excess", "TN_excess", "TX_excess_lag1", "TN_excess_lag1"]
+    normal_test[heat_zero_cols] = 0.0
     test["Expected_normal"] = model.predict(normal_test, offset=np.log(normal_test["Population"]))
     test["Expected_weather"] = model.predict(test, offset=np.log(test["Population"]))
     age_results.append(test[["Departement", "Year", "Week", "Age_group", "Population", "Deaths", "Expected_normal", "Expected_weather"]].copy())

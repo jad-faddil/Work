@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.metrics import mean_absolute_error, mean_squared_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error, mean_poisson_deviance, r2_score
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 import warnings
@@ -19,10 +19,15 @@ age_df["Departement"] = age_df["Departement"].astype(str).str.replace(r"\.0$", "
 
 # 2. Metric calculation function
 def compute_metrics(df, obs_col, pred_col, pred_normal_col):
-    obs = df[obs_col].to_numpy()
-    pred = df[pred_col].to_numpy()
-    pred_normal = df[pred_normal_col].to_numpy()
+    obs = df[obs_col].to_numpy(dtype=float)
+    pred = np.clip(df[pred_col].to_numpy(dtype=float), 1e-6, None)
+    pred_normal = df[pred_normal_col].to_numpy(dtype=float)
     obs_sum, pred_sum, pred_normal_sum = obs.sum(), pred.sum(), pred_normal.sum()
+    abs_err = np.abs(pred - obs)
+
+    model_dev = mean_poisson_deviance(obs, pred)
+    null_dev = mean_poisson_deviance(obs, np.full_like(obs, max(obs.mean(), 1e-6)))
+
     return pd.Series({
         "Observed": obs_sum,
         "Predicted": pred_sum,
@@ -30,8 +35,12 @@ def compute_metrics(df, obs_col, pred_col, pred_normal_col):
         "Bias": pred_sum - obs_sum,
         "Cold_impact": pred_sum - pred_normal_sum,
         "Bias_pct": 100 * (pred_sum - obs_sum) / obs_sum if obs_sum > 0 else np.nan,
+        "wMAPE_pct": 100 * abs_err.sum() / obs_sum if obs_sum > 0 else np.nan,
         "MAE_weekly": mean_absolute_error(obs, pred),
-        "RMSE_weekly": np.sqrt(mean_squared_error(obs, pred))
+        "RMSE_weekly": np.sqrt(mean_squared_error(obs, pred)),
+        "Poisson_dev": model_dev,
+        "R2": r2_score(obs, pred) if len(obs) > 1 else np.nan,
+        "Deviance_R2": 1.0 - (model_dev / null_dev) if null_dev > 0 else np.nan,
     })
 
 def build_mortality_table(age_data, radix=100_000):
@@ -91,7 +100,7 @@ for year, g in nat_macro.groupby("Season_year"):
     m["Model"] = "Dept GLM"
     nat_rows.append(m)
 
-nat_summary = pd.DataFrame(nat_rows)[["Season_year", "Model", "Observed", "Predicted", "Predicted_normal", "Bias", "Cold_impact", "Bias_pct", "MAE_weekly", "RMSE_weekly"]]
+nat_summary = pd.DataFrame(nat_rows)[["Season_year", "Model", "Observed", "Predicted", "Predicted_normal", "Bias", "Cold_impact", "Bias_pct", "wMAPE_pct", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2"]]
 print("=== 1. NATIONAL-LEVEL WEEKLY TOTALS ===")
 print(nat_summary.round(2).to_string(index=False))
 
@@ -103,7 +112,7 @@ for year, g in comp.groupby("Season_year"):
     m["Model"] = "Dept GLM"
     dep_rows.append(m)
 
-dep_summary = pd.DataFrame(dep_rows)[["Season_year", "Model", "Observed", "Predicted", "Predicted_normal", "Bias", "Cold_impact", "Bias_pct", "MAE_weekly", "RMSE_weekly"]]
+dep_summary = pd.DataFrame(dep_rows)[["Season_year", "Model", "Observed", "Predicted", "Predicted_normal", "Bias", "Cold_impact", "Bias_pct", "wMAPE_pct", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2"]]
 print("\n=== 2. DEPARTMENTAL WEEKLY TOTALS (POOLED 95 DEPARTMENTS) ===")
 print(dep_summary.round(2).to_string(index=False))
 
@@ -140,7 +149,7 @@ plt.legend()
 plt.grid(alpha=0.3)
 plt.savefig("Life_tables/Life_tables_figures/Winter_figures/Winter_bias.png")
 plt.show()
-"""
+
 excel_path = base + "winter_model_results.xlsx"
 
 def style_worksheet(ws, df, int_cols=(), float_cols=(), pct_cols=()):
@@ -203,8 +212,8 @@ with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
     style_worksheet(
         wb["National_Summary"], nat_summary,
         int_cols=("Season_year", "Observed"),
-        float_cols=("Predicted", "Predicted_normal", "Bias", "Cold_impact", "MAE_weekly", "RMSE_weekly"),
-        pct_cols=("Bias_pct"),
+        float_cols=("Predicted", "Predicted_normal", "Bias", "Cold_impact", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2"),
+        pct_cols=("Bias_pct", "wMAPE_pct"),
     )
     style_worksheet(
         wb["Winter_Life_Table"], mortality_table,
@@ -218,8 +227,8 @@ with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
     style_worksheet(
         wb["By_Departement"], dep_glm_m,
         int_cols=("Observed",),
-        float_cols=("Predicted", "Predicted_normal", "Bias", "Cold_impact", "MAE_weekly", "RMSE_weekly"),
-        pct_cols=("Bias_pct",),
+        float_cols=("Predicted", "Predicted_normal", "Bias", "Cold_impact", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2", "Deviance_R2"),
+        pct_cols=("Bias_pct", "wMAPE_pct"),
     )
     
 print(f"Saved Excel workbook to: {excel_path}")
@@ -264,8 +273,11 @@ save_table_image(nat_summary, "National Winter Mortality Evaluation (France, Age
         "Bias": "{:+,.1f}",
         "Cold_impact": "{:+,.1f}",
         "Bias_pct": "{:+.2f}%",
+        "wMAPE_pct": "{:.2f}%",
         "MAE_weekly": "{:.2f}",
         "RMSE_weekly": "{:.2f}",
+        "Poisson_dev": "{:.2f}",
+        "R2": "{:.3f}",
     },
     figsize=(13, max(2.6, 0.45 * len(nat_summary) + 1.5)),
 )
@@ -301,4 +313,4 @@ for yr, df_lt in mortality_table.groupby("Season_year"):
         figsize=(14, 5.4),
     )
 
-print("Saved PNG table images.")"""
+print("Saved PNG table images.")
