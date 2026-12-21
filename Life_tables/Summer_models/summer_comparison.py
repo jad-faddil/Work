@@ -113,11 +113,14 @@ for year, g in comp.groupby("Year"):
     dep_rows.append(m)
 
 dep_summary = pd.DataFrame(dep_rows)[["Year", "Model", "Observed", "Predicted", "Predicted_normal", "Bias", "Heat_impact", "Bias_pct", "wMAPE_pct", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2"]]
-print("\n=== 2. DEPARTMENTAL WEEKLY TOTALS (POOLED 95 DEPARTMENTS) ===")
-print(dep_summary.round(2).to_string(index=False))
 
 # 5. Visualizations
 dep_glm_m = comp.groupby("Departement").apply(lambda g: compute_metrics(g, "Observed", "Pred_GLM", "Pred_GLM_Normal"), include_groups=False).reset_index()
+dep_abs_err = comp.assign(ae=(comp["Pred_GLM"] - comp["Observed"]).abs()).groupby("Departement")["ae"].sum()
+nat_obs_total = comp["Observed"].sum()
+nat_ae_total = dep_abs_err.sum()
+dep_glm_m["Abs_err_sum"] = dep_glm_m["Departement"].map(dep_abs_err)
+dep_glm_m["wMAPE_dep"] = 100 * dep_glm_m["Abs_err_sum"] / nat_obs_total
 h2h = dep_glm_m[["Departement", "Observed", "RMSE_weekly", "MAE_weekly", "Bias_pct"]].rename(
     columns={"RMSE_weekly": "RMSE_GLM", "MAE_weekly": "MAE_GLM", "Bias_pct": "Bias_pct_GLM"})
 
@@ -228,7 +231,7 @@ with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
         wb["By_Departement"], dep_glm_m,
         int_cols=("Observed",),
         float_cols=("Predicted", "Predicted_normal", "Bias", "Heat_impact", "MAE_weekly", "RMSE_weekly", "Poisson_dev", "R2", "Deviance_R2"),
-        pct_cols=("Bias_pct", "wMAPE_pct"),
+        pct_cols=("Bias_pct", "wMAPE_pct", "wMAPE_dep"),
     )
     
 print(f"Saved Excel workbook to: {excel_path}")
